@@ -1,0 +1,108 @@
+{{ define "content" }}
+<div class="flex flex-wrap items-end justify-between gap-5 border-b border-[#deded4] pb-8">
+    <div><a href="/" class="back-link">Dashboard</a>
+        <p class="eyebrow mt-7">Ruang patungan</p>
+        <h1 class="mt-2 text-4xl font-semibold tracking-tight">{{ .Group.Name }}</h1>
+        <p class="mt-3 text-[#687267]">{{ len .Members }} anggota · {{ len .Expenses }} pengeluaran</p>
+    </div>
+    <div class="rounded-2xl bg-[#243126] px-5 py-4 text-right text-white">
+        <p class="text-xs uppercase tracking-[0.16em] text-[#b8c9ae]">Total keluar</p>
+        <p class="mt-1 text-2xl font-semibold">{{ rupiah .Total }}</p>
+    </div>
+</div>
+
+<div class="mt-8 grid gap-5 lg:grid-cols-[0.75fr_1.25fr]">
+    <section class="card">
+        <div class="flex items-center justify-between">
+            <h2 class="section-title">Anggota</h2><span class="count-badge">{{ len .Members }}</span>
+        </div>
+        <div class="mt-5 space-y-2">{{ range .Members }}<div class="member-row">
+                <div class="flex min-w-0 items-center gap-3"><span class="avatar">{{ initial .Name }}</span><span
+                        class="truncate text-sm font-medium">{{ .Name }}</span></div>
+                <form action="/groups/{{ $.Group.ID }}/members/{{ .ID }}/delete" method="POST"
+                    data-confirm="Anggota ini akan dihapus dari daftar aktif."><button type="submit"
+                        class="delete-button" aria-label="Hapus {{ .Name }}" title="Hapus anggota">×</button></form>
+            </div>{{ else }}<p class="text-sm text-[#8a9188]">Belum ada anggota.</p>{{ end }}</div>
+        <form action="/groups/{{ .Group.ID }}/members" method="POST" class="mt-6 border-t border-[#e8e7df] pt-5"><label
+                class="label">Tambah anggota</label>
+            <div class="mt-2 flex gap-2"><input name="name" required placeholder="Nama anggota" class="input"><button
+                    class="icon-button" aria-label="Tambah anggota">+</button></div>
+        </form>
+    </section>
+    <section class="card">
+        <div class="flex items-center justify-between">
+            <h2 class="section-title">Catat pengeluaran</h2><span class="text-xs text-[#8a9188]">dibagi rata</span>
+        </div>{{ if .Members }}<form action="/groups/{{ .Group.ID }}/expenses" method="POST"
+            class="mt-5 grid gap-4 sm:grid-cols-2">
+            <div><label class="label">Keterangan</label><input name="description" required placeholder="Makan malam"
+                    class="input mt-2"></div>
+            <div><label class="label">Jumlah</label><input name="amount" required inputmode="numeric"
+                    placeholder="300000" class="input mt-2"></div>
+            <div><label class="label">Dibayar oleh</label><select name="paid_by" required class="input mt-2">
+                    <option value="">Pilih orang</option>{{ range .Members }}<option value="{{ .ID }}">{{ .Name }}
+                    </option>{{ end }}
+                </select></div>
+            <div>
+                        <button
+                class="button sm:col-span-2 justify-self-end mt-8">Simpan pengeluaran <span aria-hidden="true">↗</span></button>
+        </form>{{ else }}<div class="mt-5 rounded-2xl bg-[#f5f4ef] p-5 text-sm leading-6 text-[#687267]">Tambahkan
+            minimal satu anggota sebelum mencatat pengeluaran.</div>{{ end }}
+    </section>
+</div>
+
+<div class="mt-5 grid gap-5 lg:grid-cols-2">
+    <section class="card">
+        <div class="flex items-center justify-between">
+            <h2 class="section-title">Saldo anggota</h2><span class="text-xs text-[#8a9188]">ringkasan</span>
+        </div>
+        <div class="mt-5 space-y-2">{{ range .Balances }}<div
+                class="flex items-center justify-between border-b border-[#e8e7df] py-3 last:border-0"><span
+                    class="text-sm font-medium">{{ .MemberName }}</span><span
+                    class="text-sm font-semibold {{ if .Positive }}text-[#4f7852]{{ else }}text-[#a6533f]{{ end }}">{{
+                    .Label }} {{ rupiah .Amount }}</span></div>{{ else }}<p class="text-sm text-[#8a9188]">Belum ada
+                transaksi.</p>{{ end }}</div>
+    </section>
+    <section class="card">
+        <h2 class="section-title">Saran pembayaran</h2>
+        <div class="mt-5 space-y-3">{{ range .Settlements }}<div
+                class="rounded-2xl bg-[#f5f4ef] px-4 py-3 text-sm leading-6"><strong>{{ .From }}</strong> membayar
+                <strong class="text-[#9b5c42]">{{ rupiah .Amount }}</strong> kepada <strong>{{ .To }}</strong>.
+            </div>{{
+            else }}<p class="text-sm text-[#8a9188]">Belum ada pembayaran yang perlu diselesaikan.</p>{{ end }}</div>
+    </section>
+</div>
+
+<section class="card mt-5">
+    <div class="flex items-center justify-between">
+        <h2 class="section-title">Riwayat pengeluaran</h2><span class="text-xs text-[#8a9188]">{{ len .Expenses }}
+            catatan</span>
+    </div>
+    <div class="mt-5 overflow-x-auto">
+        <table class="w-full min-w-[720px] text-left text-sm">
+            <thead class="border-b border-[#e8e7df] text-xs uppercase tracking-[0.14em] text-[#8a9188]">
+                <tr>
+                    <th class="px-2 py-3">Keterangan</th>
+                    <th class="px-2 py-3">Dibayar oleh</th>
+                    <th class="px-2 py-3">Peserta</th>
+                    <th class="px-2 py-3 text-right">Jumlah</th>
+                    <th class="px-2 py-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>{{ range .Expenses }}<tr class="border-b border-[#f0efe9] last:border-0">
+                    <td class="px-2 py-4 font-medium">{{ .Description }}</td>
+                    <td class="px-2 py-4 text-[#687267]">{{ .PayerName }}</td>
+                    <td class="px-2 py-4 text-[#687267]">{{ .ParticipantText }}</td>
+                    <td class="px-2 py-4 text-right font-semibold">{{ rupiah .Amount }}</td>
+                    <td class="px-2 py-4 text-right">
+                        <form action="/groups/{{ $.Group.ID }}/expenses/{{ .ID }}/delete" method="POST"
+                            data-confirm="Pengeluaran ini akan dihapus dan saldo akan dihitung ulang."><button
+                                type="submit" class="delete-button" aria-label="Hapus {{ .Description }}"
+                                title="Hapus pengeluaran">×</button></form>
+                    </td>
+                </tr>{{ else }}<tr>
+                    <td colspan="5" class="px-2 py-8 text-center text-[#8a9188]">Belum ada pengeluaran.</td>
+                </tr>{{ end }}</tbody>
+        </table>
+    </div>
+</section>
+{{ end }}
