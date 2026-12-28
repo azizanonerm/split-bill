@@ -86,6 +86,13 @@ func groupPathHandler(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(parts) == 3 && parts[2] == "delete":
 		deleteGroupHandler(w, r, groupID)
+	case len(parts) == 4 && parts[2] == "expenses":
+		expenseID, err := strconv.Atoi(parts[3])
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		showExpenseDetailHandler(w, r, groupID, expenseID)
 	case len(parts) == 5 && parts[2] == "members" && parts[4] == "delete":
 		memberID, err := strconv.Atoi(parts[3])
 		if err != nil {
@@ -109,6 +116,78 @@ func groupPathHandler(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func showExpenseDetailHandler(w http.ResponseWriter, r *http.Request, groupID, expenseID int) {
+	mu.RLock()
+	defer mu.RUnlock()
+
+	group, ok := findGroup(groupID)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	var selected Expense
+	found := false
+	for _, expense := range store.Expenses {
+		if expense.ID == expenseID && expense.GroupID == groupID {
+			selected = expense
+			found = true
+			break
+		}
+	}
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
+
+	activeMembers := membersForGroup(groupID)
+	allMembers := allMembersForGroup(groupID)
+	nameByID := make(map[int]string, len(allMembers))
+	for _, member := range allMembers {
+		nameByID[member.ID] = member.Name
+	}
+
+	balances := calculateBalances(activeMembers, []Expense{selected}, groupID)
+	render(w, []string{"templates/layout.html", "templates/expense-detail.html"}, ExpenseDetailData{
+		Title:       selected.Description,
+		Group:       group,
+		Expense:     buildExpenseView(selected, nameByID),
+		Balances:    balances,
+		Settlements: calculateSettlements(balances),
+	})
+}
+
+func buildExpenseView(expense Expense, nameByID map[int]string) ExpenseView {
+	participantNames := []string{}
+	shareViews := make([]ShareView, 0, len(expense.ParticipantIDs))
+	feeShare := int64(0)
+	feeRemainder := int64(0)
+	if len(expense.ParticipantIDs) > 0 {
+		feeShare = expense.Fee / int64(len(expense.ParticipantIDs))
+		feeRemainder = expense.Fee % int64(len(expense.ParticipantIDs))
+	}
+	for index, id := range expense.ParticipantIDs {
+		name, ok := nameByID[id]
+		if !ok {
+			continue
+		}
+		participantNames = append(participantNames, name)
+		finalAmount := expense.Shares[id]
+		baseAmount := expense.BaseAmounts[id]
+		memberFee := feeShare
+		if int64(index) < feeRemainder {
+			memberFee++
+		}
+		if len(expense.Shares) == 0 {
+			finalAmount = expense.Amount / int64(len(expense.ParticipantIDs))
+			baseAmount = finalAmount
+			memberFee = 0
+		}
+		shareViews = append(shareViews, ShareView{MemberName: name, BaseAmount: baseAmount, FeeAmount: memberFee, TotalAmount: finalAmount})
+	}
+	return ExpenseView{ID: expense.ID, Description: expense.Description, Amount: expense.Amount, Fee: expense.Fee, PayerName: nameByID[expense.PaidBy], ParticipantText: strings.Join(participantNames, ", "), Shares: shareViews, CreatedAt: expense.CreatedAt}
 }
 
 func deleteGroupHandler(w http.ResponseWriter, r *http.Request, groupID int) {
@@ -184,17 +263,38 @@ func showGroupHandler(w http.ResponseWriter, r *http.Request, groupID int) {
 		}
 		total += expense.Amount
 		participantNames := []string{}
-		for _, id := range expense.ParticipantIDs {
+		shareViews := make([]ShareView, 0, len(expense.ParticipantIDs))
+		feeShare := int64(0)
+		feeRemainder := int64(0)
+		if len(expense.ParticipantIDs) > 0 {
+			feeShare = expense.Fee / int64(len(expense.ParticipantIDs))
+			feeRemainder = expense.Fee % int64(len(expense.ParticipantIDs))
+		}
+		for index, id := range expense.ParticipantIDs {
 			if name, ok := nameByID[id]; ok {
 				participantNames = append(participantNames, name)
+				finalAmount := expense.Shares[id]
+				baseAmount := expense.BaseAmounts[id]
+				memberFee := feeShare
+				if int64(index) < feeRemainder {
+					memberFee++
+				}
+				if len(expense.Shares) == 0 {
+					finalAmount = expense.Amount / int64(len(expense.ParticipantIDs))
+					baseAmount = finalAmount
+					memberFee = 0
+				}
+				shareViews = append(shareViews, ShareView{MemberName: name, BaseAmount: baseAmount, FeeAmount: memberFee, TotalAmount: finalAmount})
 			}
 		}
 		expenses = append(expenses, ExpenseView{
 			ID:              expense.ID,
 			Description:     expense.Description,
 			Amount:          expense.Amount,
+			Fee:             expense.Fee,
 			PayerName:       nameByID[expense.PaidBy],
 			ParticipantText: strings.Join(participantNames, ", "),
+			Shares:          shareViews,
 			CreatedAt:       expense.CreatedAt,
 		})
 	}
@@ -319,10 +419,9 @@ func addExpenseHandler(w http.ResponseWriter, r *http.Request, groupID int) {
 	}
 
 	description := strings.TrimSpace(r.FormValue("description"))
-	amount, amountErr := parseAmount(r.FormValue("amount"))
+	fee, feeErr := parseAmount(r.FormValue("fee"))
 	paidBy, payerErr := strconv.Atoi(r.FormValue("paid_by"))
-	participantIDs := parseIDs(r.Form["participants"])
-	if description == "" || amountErr != nil || amount <= 0 || payerErr != nil {
+	if description == "" || feeErr != nil || fee < 0 || payerErr != nil {
 		http.Error(w, "Data pengeluaran tidak valid", http.StatusBadRequest)
 		return
 	}
@@ -333,44 +432,59 @@ func addExpenseHandler(w http.ResponseWriter, r *http.Request, groupID int) {
 		http.NotFound(w, r)
 		return
 	}
-	validMember := make(map[int]bool)
-	for _, member := range store.Members {
-		if member.GroupID == groupID && !member.Archived {
-			validMember[member.ID] = true
-		}
-	}
-	// Jika form tidak lagi mengirim checkbox participants,
-	// semua anggota aktif otomatis ikut dalam pengeluaran.
-	if len(participantIDs) == 0 {
-		for memberID := range validMember {
-			participantIDs = append(participantIDs, memberID)
-		}
-	}
-	if len(participantIDs) == 0 {
+	activeMembers := membersForGroup(groupID)
+	if len(activeMembers) == 0 {
 		mu.Unlock()
 		http.Error(w, "Tambahkan minimal satu anggota terlebih dahulu", http.StatusBadRequest)
 		return
+	}
+	validMember := make(map[int]bool, len(activeMembers))
+	for _, member := range activeMembers {
+		validMember[member.ID] = true
 	}
 	if !validMember[paidBy] {
 		mu.Unlock()
 		http.Error(w, "Pembayar tidak valid", http.StatusBadRequest)
 		return
 	}
-	for _, id := range participantIDs {
-		if !validMember[id] {
+
+	participantIDs := make([]int, 0, len(activeMembers))
+	shares := make(map[int]int64, len(activeMembers))
+	baseAmounts := make(map[int]int64, len(activeMembers))
+	var subtotal int64
+	for _, member := range activeMembers {
+		baseAmount, err := parseAmount(r.FormValue("base_" + strconv.Itoa(member.ID)))
+		if err != nil || baseAmount < 0 {
 			mu.Unlock()
-			http.Error(w, "Peserta tidak valid", http.StatusBadRequest)
+			http.Error(w, "Rincian nominal anggota tidak valid", http.StatusBadRequest)
 			return
 		}
+		participantIDs = append(participantIDs, member.ID)
+		shares[member.ID] = baseAmount
+		baseAmounts[member.ID] = baseAmount
+		subtotal += baseAmount
 	}
+
+	feeShare := fee / int64(len(activeMembers))
+	feeRemainder := fee % int64(len(activeMembers))
+	for index, member := range activeMembers {
+		shares[member.ID] += feeShare
+		if int64(index) < feeRemainder {
+			shares[member.ID]++
+		}
+	}
+	total := subtotal + fee
 
 	store.Expenses = append(store.Expenses, Expense{
 		ID:             store.NextExpenseID,
 		GroupID:        groupID,
 		Description:    description,
-		Amount:         amount,
+		Amount:         total,
+		Fee:            fee,
 		PaidBy:         paidBy,
 		ParticipantIDs: participantIDs,
+		Shares:         shares,
+		BaseAmounts:    baseAmounts,
 		CreatedAt:      time.Now(),
 	})
 	store.NextExpenseID++

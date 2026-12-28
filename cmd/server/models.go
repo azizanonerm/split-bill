@@ -16,13 +16,16 @@ type Member struct {
 }
 
 type Expense struct {
-	ID             int       `json:"id"`
-	GroupID        int       `json:"group_id"`
-	Description    string    `json:"description"`
-	Amount         int64     `json:"amount"`
-	PaidBy         int       `json:"paid_by"`
-	ParticipantIDs []int     `json:"participant_ids"`
-	CreatedAt      time.Time `json:"created_at"`
+	ID             int           `json:"id"`
+	GroupID        int           `json:"group_id"`
+	Description    string        `json:"description"`
+	Amount         int64         `json:"amount"`
+	Fee            int64         `json:"fee,omitempty"`
+	PaidBy         int           `json:"paid_by"`
+	ParticipantIDs []int         `json:"participant_ids"`
+	Shares         map[int]int64 `json:"shares,omitempty"`
+	BaseAmounts    map[int]int64 `json:"base_amounts,omitempty"`
+	CreatedAt      time.Time     `json:"created_at"`
 }
 
 type Store struct {
@@ -49,9 +52,18 @@ type ExpenseView struct {
 	ID              int
 	Description     string
 	Amount          int64
+	Fee             int64
 	PayerName       string
 	ParticipantText string
+	Shares          []ShareView
 	CreatedAt       time.Time
+}
+
+type ShareView struct {
+	MemberName  string
+	BaseAmount  int64
+	FeeAmount   int64
+	TotalAmount int64
 }
 
 type BalanceView struct {
@@ -75,4 +87,12 @@ type GroupPageData struct {
 	Balances    []BalanceView
 	Settlements []SettlementView
 	Total       int64
+}
+
+type ExpenseDetailData struct {
+	Title       string
+	Group       Group
+	Expense     ExpenseView
+	Balances    []BalanceView
+	Settlements []SettlementView
 }

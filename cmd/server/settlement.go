@@ -43,6 +43,14 @@ func calculateBalances(members []Member, expenses []Expense, groupID int) []Bala
 		if values[expense.PaidBy] != nil {
 			values[expense.PaidBy].Amount += expense.Amount
 		}
+		if len(expense.Shares) > 0 {
+			for id, share := range expense.Shares {
+				if values[id] != nil {
+					values[id].Amount -= share
+				}
+			}
+			continue
+		}
 		share := expense.Amount / int64(len(expense.ParticipantIDs))
 		for _, id := range expense.ParticipantIDs {
 			if values[id] != nil {

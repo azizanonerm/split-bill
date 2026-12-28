@@ -1,80 +1,55 @@
 {{ define "content" }}
-<section class="grid gap-10 border-b border-[#deded4] pb-14 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
-    <div>
+<section class="hero shell">
+    <div class="hero-copy">
         <p class="eyebrow">Expense splitter sederhana</p>
-        <h1 class="mt-4 max-w-3xl text-5xl font-semibold leading-[0.98] tracking-[-0.055em] text-[#243126] sm:text-7xl">
-            Urusan patungan, tanpa hitung-hitungan yang melelahkan.</h1>
-        <p class="mt-6 max-w-xl text-base leading-7 text-[#687267]">Buat grup, catat siapa yang membayar, lalu biarkan
-            aplikasi merangkum saldo dan pembayaran yang perlu diselesaikan.</p>
-        <a href="/groups/new" class="button mt-8">Mulai patungan <span aria-hidden="true">↗</span></a>
+        <h1>Patungan jadi lebih <em>ringan.</em></h1>
+        <p class="hero-lede">Catat pengeluaran bersama, lihat saldo setiap orang, dan selesaikan pembayaran tanpa
+            tebak-tebakan.</p><a href="/groups/new" class="button button-primary">Buat ruang patungan <span>↗</span></a>
     </div>
-    <div class="relative overflow-hidden rounded-[2rem] bg-[#dfe8d8] p-7 lg:p-9">
-        <div class="absolute -right-8 -top-10 h-36 w-36 rounded-full border-[20px] border-[#c5d6be]"></div>
-        <div class="relative">
-            <p class="text-sm font-medium text-[#5a7059]">Cara kerja</p>
-            <div class="mt-10 space-y-7">
-                <div class="flex gap-4"><span class="step-number">01</span>
-                    <div>
-                        <h2 class="font-semibold text-[#243126]">Buat ruang bersama</h2>
-                        <p class="mt-1 text-sm leading-6 text-[#5a7059]">Satu grup untuk satu perjalanan, acara, atau
-                            kebutuhan rutin.</p>
-                    </div>
-                </div>
-                <div class="flex gap-4"><span class="step-number">02</span>
-                    <div>
-                        <h2 class="font-semibold text-[#243126]">Catat pengeluaran</h2>
-                        <p class="mt-1 text-sm leading-6 text-[#5a7059]">Pilih pembayar dan siapa saja yang ikut
-                            menikmati pengeluaran.</p>
-                    </div>
-                </div>
-                <div class="flex gap-4"><span class="step-number">03</span>
-                    <div>
-                        <h2 class="font-semibold text-[#243126]">Selesaikan dengan jelas</h2>
-                        <p class="mt-1 text-sm leading-6 text-[#5a7059]">Saldo dan saran pembayaran tersusun otomatis.
-                        </p>
-                    </div>
-                </div>
-            </div>
+    <div class="hero-art" aria-label="Ilustrasi lingkaran pembagian pengeluaran">
+        <div class="art-sun"></div>
+        <div class="art-circle"></div>
+        <div class="art-card art-card-one"><strong>Rp 300.000</strong><small>Makan malam</small></div>
+        <div class="art-card art-card-two"><strong>3 orang</strong><small>ikut patungan</small></div>
+        <div class="art-sticker">adil<br><span>dan jelas</span></div>
+    </div>
+</section>
+
+<section id="cara-kerja" class="feature-strip">
+    <div class="shell feature-grid">
+        <div><span class="feature-icon">01</span><strong>Buat grup</strong><small>Satu ruang untuk satu
+                kebutuhan.</small></div>
+        <div><span class="feature-icon">02</span><strong>Catat biaya</strong><small>Simpan pembayar dan nominal.</small>
+        </div>
+        <div><span class="feature-icon">03</span><strong>Hitung saldo</strong><small>Bagian tiap orang tersusun
+                rapi.</small></div>
+        <div><span class="feature-icon">04</span><strong>Selesaikan</strong><small>Dapatkan saran pembayaran.</small>
         </div>
     </div>
 </section>
 
-<section class="pt-12">
-    <div class="mb-6 flex items-end justify-between">
-        <div>
-            <p class="eyebrow">Ruang tersimpan</p>
-            <h2 class="mt-2 text-2xl font-semibold tracking-tight">Patungan kamu</h2>
-        </div><span class="text-sm text-[#8a9188]">{{ len .Groups }} grup</span>
+<section class="collection shell">
+    <div class="collection-intro">
+        <p class="eyebrow">Ruang tersimpan</p>
+        <h2>Patungan<br><em>kamu.</em></h2>
+        <p>Semua grup yang sedang berjalan, disimpan di satu tempat.</p><a href="/groups/new" class="text-link">Buat
+            grup baru ↗</a>
     </div>
-    {{ if .Groups }}
-    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {{ range .Groups }}
-        <article class="group card relative">
-            <div class="flex items-start justify-between"><span
-                    class="text-xs font-semibold uppercase tracking-[0.18em] text-[#9b5c42]">Patungan</span>
+    <div class="group-grid">{{ if .Groups }}{{ range .Groups }}<article class="group-card">
+            <div class="group-card-top"><span class="tag">Patungan</span>
                 <form action="/groups/{{ .Group.ID }}/delete" method="POST"
                     data-confirm="Grup ini, semua anggota, dan seluruh pengeluarannya akan dihapus permanen."><button
-                        type="submit" class="delete-button" aria-label="Hapus grup {{ .Group.Name }}"
+                        type="submit" class="delete-button" aria-label="Hapus {{ .Group.Name }}"
                         title="Hapus grup">×</button></form>
-            </div>
-            <a href="/groups/{{ .Group.ID }}" class="block">
-                <div class="mt-12 flex items-start justify-between">
-                    <div>
-                        <h3 class="text-xl font-semibold tracking-tight text-[#243126]">{{ .Group.Name }}</h3>
-                        <p class="mt-2 text-sm text-[#8a9188]">Dibuat {{ date .Group.CreatedAt }}</p>
-                    </div><span class="arrow">↗</span>
-                </div>
-                <div class="mt-6 flex items-center justify-between border-t border-[#e8e7df] pt-4 text-sm"><span
-                        class="text-[#687267]">{{ .MemberCount }} anggota</span><span
-                        class="font-semibold text-[#243126]">{{ rupiah .TotalExpenses }}</span></div>
+            </div><a href="/groups/{{ .Group.ID }}" class="group-card-link">
+                <div class="group-art"><span>p.</span></div>
+                <h3>{{ .Group.Name }}</h3>
+                <p>Dibuat {{ date .Group.CreatedAt }}</p>
+                <div class="group-meta"><span>{{ .MemberCount }} anggota</span><strong>{{ rupiah .TotalExpenses
+                        }}</strong></div>
             </a>
-        </article>
-        {{ end }}
-    </div>
-    {{ else }}
-    <div class="empty-state">
-        <p class="text-[#687267]">Belum ada grup yang tersimpan.</p>
-    </div>
-    {{ end }}
+        </article>{{ end }}{{ else }}<div class="empty-state"><span class="empty-mark">p.</span>
+            <p>Belum ada ruang patungan.</p><a href="/groups/new" class="button button-primary">Buat grup pertama ↗</a>
+        </div>{{ end }}</div>
 </section>
 {{ end }}

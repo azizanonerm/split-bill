@@ -1,0 +1,10 @@
+{{ define "content" }}
+<section class="expense-detail-page shell">
+    <div class="expense-detail-heading"><div><p class="eyebrow">Detail pengeluaran</p><h1>{{ .Expense.Description }}</h1><p>Dibayar oleh <strong>{{ .Expense.PayerName }}</strong> · total <strong>{{ rupiah .Expense.Amount }}</strong></p></div></div>
+
+    <section class="breakdown-panel"><div class="panel-heading"><h2>Pembagian tagihan</h2><span class="muted">{{ len .Expense.Shares }} orang</span></div><div class="share-detail-list">{{ range .Expense.Shares }}<div class="share-detail-row"><div><strong>{{ .MemberName }}</strong><small>Harga makanan {{ rupiah .BaseAmount }}</small></div><div class="share-numbers"><span>+ pajak {{ rupiah .FeeAmount }}</span><strong>{{ rupiah .TotalAmount }}</strong></div></div>{{ end }}</div>{{ if .Expense.Fee }}<p class="fee-summary">Pajak / biaya admin {{ rupiah .Expense.Fee }} dibagi rata kepada semua peserta.</p>{{ end }}</section>
+
+    <div class="summary-grid detail-summary"><section class="panel"><div class="panel-heading"><h2>Saldo anggota</h2><span class="muted">untuk transaksi ini</span></div><div class="balance-list">{{ range .Balances }}<div class="balance-row"><span>{{ .MemberName }}</span><strong class="{{ if .Positive }}positive{{ else }}negative{{ end }}">{{ .Label }} {{ rupiah .Amount }}</strong></div>{{ else }}<p class="muted">Belum ada saldo.</p>{{ end }}</div></section><section class="panel"><h2>Saran pembayaran</h2><div class="settlement-list">{{ range .Settlements }}<div class="settlement"><strong>{{ .From }}</strong><span>membayar</span><b>{{ rupiah .Amount }}</b><span>kepada</span><strong>{{ .To }}</strong></div>{{ else }}<p class="muted">Tidak ada pembayaran yang perlu diselesaikan.</p>{{ end }}</div></section></div>
+
+</section>
+{{ end }}
